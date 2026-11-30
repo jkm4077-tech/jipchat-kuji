@@ -1,0 +1,259 @@
+
+
+<!DOCTYPE html>
+
+<html lang="ko">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>집찾사 복권</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;font-family:Arial,sans-serif;background:transparent;color:white}
+
+h2{text-align:center;color:#ffd700;margin:10px}
+
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px}
+
+.ticket{background:rgba(15,23,42,.85);border-radius:5px;text-align:center;overflow:hidden;min-width:0}
+
+.num{font-size:16px;font-weight:bold}
+
+.grade{background:#fff;color:#222;height:23px;font-weight:bold;font-size:20px}
+
+.name{color:#ffe34d;font-size:11px;min-height:17px;overflow-wrap:anywhere}
+
+#admin{background:#182235;padding:12px}
+
+input,select,button{padding:10px;margin:4px;border-radius:5px;border:0;font-size:16px;max-width:95%}
+
+button{background:#ffd700;color:#111;font-weight:bold}
+
+#status{text-align:center;padding:5px}
+
+</style>
+
+</head>
+
+<body>
+
+<h2>집찾사 복권</h2>
+
+<div id="admin" hidden>
+
+<input id="email" type="email" placeholder="관리자 이메일">
+
+<input id="pw" type="password" placeholder="비밀번호">
+
+<button id="login">로그인</button>
+
+<div id="controls" hidden>
+
+<input id="number" type="number" min="201" max="250" placeholder="복권 번호">
+
+<input id="nickname" placeholder="참여자 닉네임" maxlength="30">
+
+<select id="rank">
+
+<option value="">미공개</option>
+
+<option>A</option>
+
+<option>B</option>
+
+<option>C</option>
+
+<option>D</option>
+
+<option>E</option>
+
+<option>F</option>
+
+<option>라스트원</option>
+
+</select>
+
+<button id="save">저장</button>
+
+<button id="reset">전체 초기화</button>
+
+<button id="logout">로그아웃</button>
+
+</div>
+
+</div>
+
+<div id="board"></div>
+
+<div id="status"></div>
+
+<script type="module">
+
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+
+import {getDatabase,ref,onValue,set} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+const app=initializeApp({
+
+apiKey:"AIzaSyASLYC1yxuiLe5R1IsI0V0_9RWaSxtCdUk",
+
+authDomain:"jipchat-kuji.firebaseapp.com",
+
+projectId:"jipchat-kuji",
+
+databaseURL:"https://jipchat-kuji-default-rtdb.asia-southeast1.firebasedatabase.app/"
+
+});
+
+const db=getDatabase(app);
+
+const auth=getAuth(app);
+
+const $=id=>document.getElementById(id);
+
+const admin=new URLSearchParams(location.search).has("admin");
+
+$("admin").hidden=!admin;
+
+let data={};
+
+function render(){
+
+$("board").replaceChildren();
+
+for(let i=201;i<=250;i++){
+
+const t=data[i]||{};
+
+const card=document.createElement("div");
+
+card.className="ticket";
+
+const num=document.createElement("div");
+
+num.className="num";
+
+num.textContent=i;
+
+const grade=document.createElement("div");
+
+grade.className="grade";
+
+grade.textContent=t.grade||"";
+
+const name=document.createElement("div");
+
+name.className="name";
+
+name.textContent=t.name||"";
+
+card.append(num,grade,name);
+
+if(admin){
+
+card.onclick=()=>{
+
+$("number").value=i;
+
+$("nickname").value=t.name||"";
+
+$("rank").value=t.grade||"";
+
+};
+
+}
+
+$("board").append(card);
+
+}
+
+}
+
+render();
+
+onValue(ref(db,"board"),snap=>{
+
+data=snap.val()||{};
+
+render();
+
+$("status").textContent=admin?"실시간 연결 완료":"";
+
+},err=>{
+
+$("status").textContent="연결 오류: "+err.message;
+
+});
+
+$("login").onclick=async()=>{
+
+try{
+
+await signInWithEmailAndPassword(auth,$("email").value,$("pw").value);
+
+$("pw").value="";
+
+}catch(e){alert(e.message);}
+
+};
+
+onAuthStateChanged(auth,user=>{
+
+$("controls").hidden=!user;
+
+});
+
+$("save").onclick=async()=>{
+
+const n=Number($("number").value);
+
+if(!Number.isInteger(n)||n<201||n>250){
+
+alert("201~250번을 입력하세요.");
+
+return;
+
+}
+
+try{
+
+await set(ref(db,"board/"+n),{
+
+name:$("nickname").value.trim(),
+
+grade:$("rank").value
+
+});
+
+}catch(e){alert(e.message);}
+
+};
+
+$("reset").onclick=async()=>{
+
+if(confirm("번호판을 모두 초기화할까요?")){
+
+try{await set(ref(db,"board"),null);}
+
+catch(e){alert(e.message);}
+
+}
+
+};
+
+$("logout").onclick=()=>signOut(auth);
+
+</script>
+
+</body>
+
+</html
